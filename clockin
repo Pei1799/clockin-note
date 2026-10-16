@@ -178,7 +178,7 @@
 <script>
 
 const GIST_URL =
-  "https://gist.githubusercontent.com/Beidandow/ae9a628b872d72ef0e019324ac6cadae/raw/clockin.json";
+  "https://gist.githubusercontent.com/Pei1799/ae9a628b872d72ef0e019324ac6cadae/raw/clockin.json";
 
 
 function getTodayString() {
