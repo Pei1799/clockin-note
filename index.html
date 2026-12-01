@@ -111,6 +111,22 @@
     <div id="status" class="status">正在讀取 GitHub...</div>
 
     <button class="secondary" onclick="loadClockData()">重新整理</button>
+
+        <h2>區間統計</h2>
+
+    <div class="range">
+      <input type="date" id="fromDate" />
+      <span>～</span>
+      <input type="date" id="toDate" />
+    </div>
+
+    <div class="summary">
+      <div><small>天數</small><b id="sumDays">0</b></div>
+      <div><small>總工時</small><b id="sumTotal">0:00</b></div>
+      <div><small>平均每天</small><b id="sumAvg">0:00</b></div>
+    </div>
+
+    <div id="stats">還沒有資料</div>
   </div>
 
 <script>
