@@ -3,344 +3,243 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-
+  <meta name="robots" content="noindex" />
   <title>Work Time</title>
-
   <style>
-    * {
-      box-sizing: border-box;
-    }
-
+    * { box-sizing: border-box; }
     body {
-      margin: 0;
-      min-height: 100vh;
-
-      display: flex;
-      justify-content: center;
-      align-items: center;
-
-      font-family:
-        -apple-system,
-        BlinkMacSystemFont,
-        "Segoe UI",
-        sans-serif;
-
-      background: #f4f4f6;
-      color: #111;
+      margin: 0; min-height: 100vh;
+      display: flex; justify-content: center; align-items: center;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: #f4f4f6; color: #111;
+      padding: 24px 0;
     }
-
     .card {
       width: min(90%, 420px);
-
-      background: white;
-      border-radius: 28px;
-
+      background: white; border-radius: 28px;
       padding: 32px 28px;
-
-      box-shadow:
-        0 10px 40px rgba(0, 0, 0, 0.08);
+      box-shadow: 0 10px 40px rgba(0, 0, 0, 0.08);
     }
+    h1 { margin: 0 0 8px; font-size: 28px; }
+    h2 { margin: 28px 0 8px; font-size: 16px; color: #777; font-weight: 600; }
+    .date { color: #777; font-size: 15px; margin-bottom: 20px; }
 
-    h1 {
-      margin: 0 0 8px;
-      font-size: 28px;
+    .countdown {
+      text-align: center;
+      padding: 18px 12px; margin-bottom: 8px;
+      border-radius: 18px; background: #f2f2f7;
     }
-
-    .date {
-      color: #777;
-      font-size: 15px;
-      margin-bottom: 30px;
+    .countdown .label { font-size: 14px; }
+    .countdown .big {
+      font-size: 44px; font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      margin-top: 4px;
     }
+    .countdown.over { background: #e8f6ec; }
+    .countdown.over .big { color: #1f8a3e; }
+    .countdown.done { background: #111; color: #fff; }
+    .countdown.done .label { color: #bbb; }
 
     .time-block {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-
-      padding: 18px 0;
-
-      border-bottom: 1px solid #eee;
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 14px 0; border-bottom: 1px solid #eee;
     }
-
-    .time-block:last-of-type {
-      border-bottom: none;
-    }
-
-    .label {
-      font-size: 16px;
-      color: #777;
-    }
-
-    .time {
-      font-size: 34px;
-      font-weight: 700;
-
-      font-variant-numeric: tabular-nums;
-    }
+    .time-block:last-of-type { border-bottom: none; }
+    .label { font-size: 16px; color: #777; }
+    .time { font-size: 28px; font-weight: 700; font-variant-numeric: tabular-nums; }
 
     .status {
-      margin-top: 24px;
-
-      padding: 12px 16px;
-
-      border-radius: 14px;
-
-      background: #f2f2f7;
-
-      text-align: center;
-
-      font-size: 14px;
-      color: #666;
+      margin-top: 18px; padding: 12px 16px;
+      border-radius: 14px; background: #f2f2f7;
+      text-align: center; font-size: 14px; color: #666;
     }
 
     button {
-      width: 100%;
+      width: 100%; margin-top: 12px; padding: 14px;
+      border: none; border-radius: 14px;
+      background: #111; color: white;
+      font-size: 16px; font-weight: 600; cursor: pointer;
+    }
+    button.secondary { background: #e9e9ee; color: #111; }
+    button:disabled { opacity: 0.4; cursor: default; }
+    button:active:not(:disabled) { transform: scale(0.98); }
 
-      margin-top: 18px;
-
-      padding: 14px;
-
-      border: none;
-      border-radius: 14px;
-
-      background: #111;
-      color: white;
-
-      font-size: 16px;
-      font-weight: 600;
-
-      cursor: pointer;
+    .token-panel {
+      display: none; margin-top: 12px; padding: 14px;
+      border-radius: 14px; background: #fff7e6; font-size: 13px; color: #6b4e00;
+    }
+    .token-panel input {
+      width: 100%; margin-top: 8px; padding: 10px;
+      border: 1px solid #ddd; border-radius: 10px; font-size: 14px;
     }
 
-    button:active {
-      transform: scale(0.98);
-    }
+    table { width: 100%; border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; }
+    th, td { padding: 8px 4px; text-align: left; border-bottom: 1px solid #eee; }
+    th { color: #999; font-weight: 500; }
+    td:last-child, th:last-child { text-align: right; }
+    .empty { color: #aaa; font-size: 14px; }
+    .link { background: none; color: #999; font-size: 12px; font-weight: 400; padding: 6px; margin-top: 16px; }
   </style>
 </head>
-
 <body>
-
   <div class="card">
-
     <h1>Work Time</h1>
+    <div id="date" class="date">讀取中...</div>
 
-    <div
-      id="date"
-      class="date">
-      讀取中...
+    <div id="countdown" class="countdown">
+      <div id="countdownLabel" class="label">距離下班</div>
+      <div id="countdownValue" class="big">--:--:--</div>
     </div>
-
 
     <div class="time-block">
-
-      <div class="label">
-        上班
-      </div>
-
-      <div
-        id="clockIn"
-        class="time">
-        --:--
-      </div>
-
+      <div class="label">上班</div>
+      <div id="clockIn" class="time">--:--</div>
     </div>
-
-
     <div class="time-block">
-
-      <div class="label">
-        下班
-      </div>
-
-      <div
-        id="leaveTime"
-        class="time">
-        --:--
-      </div>
-
+      <div class="label">預計下班</div>
+      <div id="leaveTime" class="time">--:--</div>
+    </div>
+    <div class="time-block">
+      <div class="label">實際下班</div>
+      <div id="clockOut" class="time">--:--</div>
+    </div>
+    <div class="time-block">
+      <div class="label" id="workedLabel">已工作</div>
+      <div id="worked" class="time">--:--</div>
     </div>
 
+    <div id="status" class="status">正在讀取 GitHub...</div>
 
-    <div
-      id="status"
-      class="status">
-      正在讀取 GitHub...
-    </div>
-
-
-    <button onclick="loadClockData()">
-      重新整理
-    </button>
-
+    <button class="secondary" onclick="loadClockData()">重新整理</button>
   </div>
 
-
 <script>
+/* =========================================================
+   ① 設定區：之後想調整，只要改這裡
+   ========================================================= */
+const GITHUB_USER = "Pei1799";
+const GIST_ID     = "943d0b40263d0176cd779cdbe4a809eb";
+const LUNCH_START = "12:00";   // 午休開始（算工時時扣掉）
+const LUNCH_END   = "13:00";   // 午休結束
 
-const GIST_URL =
-  "https://gist.githubusercontent.com/Pei1799/943d0b40263d0176cd779cdbe4a809eb/raw/clockin.json";
+const RAW_BASE = `https://gist.githubusercontent.com/${GITHUB_USER}/${GIST_ID}/raw/`;
 
+/* =========================================================
+   ② 資料暫存
+   ========================================================= */
+let clockIn  = null;   // clockin.json（ClockIn 捷徑寫入）
+let clockOut = null;   // clockout.json（ClockOut 捷徑寫入）
 
-function getTodayString() {
+/* =========================================================
+   ③ 小工具：日期、時間計算
+   ========================================================= */
+const pad = n => String(n).padStart(2, "0");
 
-  const now = new Date();
-
-  const year =
-    now.getFullYear();
-
-  const month =
-    String(
-      now.getMonth() + 1
-    ).padStart(2, "0");
-
-  const day =
-    String(
-      now.getDate()
-    ).padStart(2, "0");
-
-
-  return `${year}-${month}-${day}`;
+function getTodayString(d = new Date()) {
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+function toTodayDate(hhmm) {            // "08:30" → 今天 08:30
+  if (!hhmm) return null;
+  const [h, m] = hhmm.split(":").map(Number);
+  const d = new Date();
+  d.setHours(h, m || 0, 0, 0);
+  return d;
+}
+function fmtDuration(ms, withSeconds = false) {
+  const t = Math.max(0, Math.floor(ms / 1000));
+  const h = Math.floor(t / 3600), m = Math.floor((t % 3600) / 60), s = t % 60;
+  return withSeconds ? `${pad(h)}:${pad(m)}:${pad(s)}` : `${h}:${pad(m)}`;
+}
+function workedMs(start, end) {         // 工時 = 下班 - 上班 - 午休重疊
+  if (!start || !end || end <= start) return 0;
+  const ls = toTodayDate(LUNCH_START), le = toTodayDate(LUNCH_END);
+  const overlap = Math.max(0, Math.min(end, le) - Math.max(start, ls));
+  return (end - start) - overlap;
+}
+function setStatus(text) {
+  document.getElementById("status").textContent = text;
 }
 
+/* =========================================================
+   ④ 讀取 Gist
+   ========================================================= */
+async function fetchRaw(file) {
+  const res = await fetch(`${RAW_BASE}${file}?t=${Date.now()}`, { cache: "no-store" });
+  if (res.status === 404) return null;   // 檔案還不存在
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  return res.json();
+}
 
 async function loadClockData() {
-
-  const dateElement =
-    document.getElementById("date");
-
-  const clockInElement =
-    document.getElementById("clockIn");
-
-  const leaveTimeElement =
-    document.getElementById("leaveTime");
-
-  const statusElement =
-    document.getElementById("status");
-
-
-  statusElement.textContent =
-    "正在讀取 GitHub...";
-
-
+  const today = getTodayString();
+  document.getElementById("date").textContent = today;
+  setStatus("正在讀取 GitHub...");
   try {
+    const [inData, outData] = await Promise.all([
+      fetchRaw("clockin.json"),
+      fetchRaw("clockout.json").catch(() => null)
+    ]);
+    // 只採用「今天」的資料
+    clockIn  = (inData  && inData.date  === today) ? inData  : null;
+    clockOut = (outData && outData.date === today) ? outData : null;
 
-    /*
-      加時間戳記避免瀏覽器 / GitHub Raw Cache
-    */
-
-    const url =
-      `${GIST_URL}?t=${Date.now()}`;
-
-
-    const response =
-      await fetch(
-        url,
-        {
-          cache: "no-store"
-        }
-      );
-
-
-    if (!response.ok) {
-
-      throw new Error(
-        `HTTP ${response.status}`
-      );
-
-    }
-
-
-    const data =
-      await response.json();
-
-
-    const today =
-      getTodayString();
-
-
-    /*
-      顯示目前日期
-    */
-
-    dateElement.textContent =
-      today;
-
-
-    /*
-      確認 Gist 是今天的資料
-    */
-
-    if (data.date !== today) {
-
-      clockInElement.textContent =
-        "--:--";
-
-      leaveTimeElement.textContent =
-        "--:--";
-
-
-      statusElement.textContent =
-        "今日尚未打卡";
-
-      return;
-
-    }
-
-
-    /*
-      顯示 GitHub 打卡資料
-    */
-
-    clockInElement.textContent =
-      data.first_clock_in || "--:--";
-
-
-    leaveTimeElement.textContent =
-      data.leave_time || "--:--";
-
-
-    statusElement.textContent =
-      "今日打卡資料已同步";
-
-
+    if (!clockIn)       setStatus("今日尚未打卡");
+    else if (!clockOut) setStatus("上班中・資料已同步");
+    else                setStatus("今日已下班・資料已同步");
+  } catch (err) {
+    console.error(err);
+    setStatus("讀取 GitHub 失敗（顯示上次的資料）");
   }
-  catch (error) {
-
-    console.error(error);
-
-
-    statusElement.textContent =
-      "讀取 GitHub 失敗";
-
-
-    clockInElement.textContent =
-      "--:--";
-
-    leaveTimeElement.textContent =
-      "--:--";
-
-  }
-
+  render();
 }
 
+/* =========================================================
+   ⑤ 畫面顯示（每秒更新倒數）
+   ========================================================= */
+function render() {
+  const inTxt    = clockIn?.first_clock_in;
+  const leaveTxt = clockIn?.leave_time;
+  const outTxt   = clockOut?.clock_out;
 
-/*
-  頁面開啟立即讀取
-*/
+  const inT = toTodayDate(inTxt), leaveT = toTodayDate(leaveTxt), outT = toTodayDate(outTxt);
+  const now = new Date();
 
+  document.getElementById("clockIn").textContent   = inTxt    || "--:--";
+  document.getElementById("leaveTime").textContent = leaveTxt || "--:--";
+  document.getElementById("clockOut").textContent  = outTxt   || "--:--";
+  document.getElementById("workedLabel").textContent = outT ? "今日工時" : "已工作";
+  document.getElementById("worked").textContent = inT ? fmtDuration(workedMs(inT, outT || now)) : "--:--";
+
+  const box = document.getElementById("countdown");
+  const label = document.getElementById("countdownLabel");
+  const value = document.getElementById("countdownValue");
+  box.className = "countdown";
+  if (outT) {
+    box.classList.add("done");
+    label.textContent = "今天辛苦了";
+    value.textContent = `已下班 ${outTxt}`;
+  } else if (leaveT) {
+    const diff = leaveT - now;
+    if (diff > 0) {
+      label.textContent = "距離下班";
+      value.textContent = fmtDuration(diff, true);
+    } else {
+      box.classList.add("over");
+      label.textContent = "可以下班了，已超過";
+      value.textContent = fmtDuration(-diff, true);
+    }
+  } else {
+    label.textContent = "還沒上班打卡";
+    value.textContent = "--:--:--";
+  }
+}
+
+/* =========================================================
+   ⑥ 啟動
+   ========================================================= */
 loadClockData();
-
-
-/*
-  每 60 秒自動更新一次
-*/
-
-setInterval(
-  loadClockData,
-  60000
-);
-
+setInterval(render, 1000);          // 倒數每秒更新
+setInterval(loadClockData, 60000);  // 每 60 秒同步一次
 </script>
-
 </body>
 </html>
