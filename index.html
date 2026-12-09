@@ -256,19 +256,83 @@ function render() {
 loadClockData();
 setInterval(render, 1000);          // 倒數每秒更新
 setInterval(loadClockData, 60000);  // 每 60 秒同步一次
-/* ===== 區間統計：讀取 history.csv ===== */
+/* ===== 區間統計 ===== */
+let historyDays = {};   // 整理好的資料：每天一頁
+
+// 讀取 history.csv，並按日期整理
 async function loadHistory() {
-  // 1. 去 Gist 拿 history.csv
   const res = await fetch(`${RAW_BASE}history.csv?t=${Date.now()}`, { cache: "no-store" });
-
-  // 2. 把拿到的內容變成文字
   const text = await res.text();
-
-  // 3. 一行一行切開
   const lines = text.split("\n");
 
-  // 4. 顯示在 stats 那個框框裡
-  document.getElementById("stats").innerHTML = lines.join("<br>");
+  historyDays = {};
+  for (const line of lines) {
+    const parts = line.split(",");
+    const date = (parts[0] || "").trim();
+    const type = (parts[1] || "").trim();
+    const time = (parts[2] || "").trim();
+
+    if (date === "date" || date === "" || time === "") continue;  // 跳過標題和空白行
+
+    if (!historyDays[date]) historyDays[date] = {};  // 這天還沒有頁面，就新開一頁
+    historyDays[date][type] = time;                  // 寫上 in 或 out 的時間
+  }
+  renderStats();
+}
+
+// "09:14" → 554 分鐘（從半夜 0 點開始算）
+function toMinutes(t) {
+  const [h, m] = t.split(":").map(Number);
+  return h * 60 + m;
+}
+
+// 530 分鐘 → "8:50"
+function fmtMinutes(min) {
+  const h = Math.floor(min / 60);
+  const m = Math.round(min % 60);
+  return h + ":" + String(m).padStart(2, "0");
+}
+
+// 算一天的工時（分鐘），扣掉午休
+function workMinutes(inT, outT) {
+  const start = toMinutes(inT);
+  const end = toMinutes(outT);
+  if (end <= start) return 0;
+
+  const lunchStart = toMinutes(LUNCH_START);
+  const lunchEnd = toMinutes(LUNCH_END);
+  const lunch = Math.max(0, Math.min(end, lunchEnd) - Math.max(start, lunchStart));
+
+  return end - start - lunch;
+}
+
+// 把整理好的資料畫成表格，並算總計
+function renderStats() {
+  const dates = Object.keys(historyDays).sort().reverse();  // 日期新的排前面
+  let total = 0;
+  let days = 0;
+  let rows = "";
+
+  for (const d of dates) {
+    const r = historyDays[d];
+    let worked = "--";
+
+    if (r.in && r.out) {          // 上下班都有，才算工時
+      const m = workMinutes(r.in, r.out);
+      total = total + m;
+      days = days + 1;
+      worked = fmtMinutes(m);
+    }
+
+    rows += `<tr><td>${d.slice(5)}</td><td>${r.in || "--"}</td><td>${r.out || "--"}</td><td>${worked}</td></tr>`;
+  }
+
+  document.getElementById("stats").innerHTML =
+    `<table><tr><th>日期</th><th>上班</th><th>下班</th><th>工時</th></tr>${rows}</table>`;
+
+  document.getElementById("sumDays").textContent = days;
+  document.getElementById("sumTotal").textContent = fmtMinutes(total);
+  document.getElementById("sumAvg").textContent = days ? fmtMinutes(total / days) : "0:00";
 }
 
 loadHistory();
