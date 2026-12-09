@@ -256,6 +256,22 @@ function render() {
 loadClockData();
 setInterval(render, 1000);          // 倒數每秒更新
 setInterval(loadClockData, 60000);  // 每 60 秒同步一次
+/* ===== 區間統計：讀取 history.csv ===== */
+async function loadHistory() {
+  // 1. 去 Gist 拿 history.csv
+  const res = await fetch(`${RAW_BASE}history.csv?t=${Date.now()}`, { cache: "no-store" });
+
+  // 2. 把拿到的內容變成文字
+  const text = await res.text();
+
+  // 3. 一行一行切開
+  const lines = text.split("\n");
+
+  // 4. 顯示在 stats 那個框框裡
+  document.getElementById("stats").innerHTML = lines.join("<br>");
+}
+
+loadHistory();
 </script>
 </body>
 </html>
