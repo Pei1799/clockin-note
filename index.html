@@ -232,7 +232,7 @@ function render() {
   box.className = "countdown";
   if (outT) {
     box.classList.add("done");
-    label.textContent = "今天辛苦了";
+    label.textContent = "今天很棒";
     value.textContent = `已下班 ${outTxt}`;
   } else if (leaveT) {
     const diff = leaveT - now;
@@ -241,7 +241,7 @@ function render() {
       value.textContent = fmtDuration(diff, true);
     } else {
       box.classList.add("over");
-      label.textContent = "可以下班了，已超過";
+      label.textContent = "該下班了，已超過";
       value.textContent = fmtDuration(-diff, true);
     }
   } else {
