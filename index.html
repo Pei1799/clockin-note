@@ -79,6 +79,18 @@
     td:last-child, th:last-child { text-align: right; }
     .empty { color: #aaa; font-size: 14px; }
     .link { background: none; color: #999; font-size: 12px; font-weight: 400; padding: 6px; margin-top: 16px; }
+     /* 快速按鈕：三個並排 */
+    .quick {
+      display: flex;
+      gap: 8px;
+      margin-top: 8px;
+    }
+    .quick button {
+      margin-top: 0;
+      padding: 8px;
+      font-size: 13px;
+      font-weight: 500;
+    }
   </style>
 </head>
 <body>
@@ -114,10 +126,16 @@
 
         <h2>區間統計</h2>
 
-    <div class="range">
-      <input type="date" id="fromDate" />
+        <div class="range">
+      <input type="date" id="fromDate" onchange="renderStats()" />
       <span>～</span>
-      <input type="date" id="toDate" />
+      <input type="date" id="toDate" onchange="renderStats()" />
+    </div>
+
+    <div class="quick">
+      <button class="secondary" onclick="setRange('week')">本週</button>
+      <button class="secondary" onclick="setRange('month')">本月</button>
+      <button class="secondary" onclick="setRange('lastMonth')">上個月</button>
     </div>
 
     <div class="summary">
@@ -308,7 +326,11 @@ function workMinutes(inT, outT) {
 
 // 把整理好的資料畫成表格，並算總計
 function renderStats() {
-  const dates = Object.keys(historyDays).sort().reverse();  // 日期新的排前面
+  const from = document.getElementById("fromDate").value;   // 開始日期
+  const to = document.getElementById("toDate").value;       // 結束日期
+  const dates = Object.keys(historyDays)
+    .filter(d => d >= from && d <= to)                       // 只留下區間內的日期
+    .sort().reverse();
   let total = 0;
   let days = 0;
   let rows = "";
@@ -335,6 +357,33 @@ function renderStats() {
   document.getElementById("sumAvg").textContent = days ? fmtMinutes(total / days) : "0:00";
 }
 
+// 快速設定日期區間
+function setRange(kind) {
+  const now = new Date();   // 今天
+  let from, to;
+
+  if (kind === "week") {
+    // 本週：從這週一到今天
+    const day = (now.getDay() + 6) % 7;   // 今天是這週的第幾天（週一 = 0）
+    from = new Date(now);
+    from.setDate(now.getDate() - day);
+    to = now;
+  } else if (kind === "month") {
+    // 本月：從這個月 1 號到今天
+    from = new Date(now.getFullYear(), now.getMonth(), 1);
+    to = now;
+  } else {
+    // 上個月：上個月 1 號到上個月最後一天
+    from = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+    to = new Date(now.getFullYear(), now.getMonth(), 0);
+  }
+
+  // 把算好的日期填進兩個日期框，再重新計算
+  document.getElementById("fromDate").value = getTodayString(from);
+  document.getElementById("toDate").value = getTodayString(to);
+  renderStats();
+}
+ setRange("month");   // 預設顯示本月
 loadHistory();
 </script>
 </body>
