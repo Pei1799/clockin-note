@@ -115,6 +115,10 @@
       <div class="label">實際下班</div>
       <div id="clockOut" class="time">--:--</div>
     </div>
+      <div class="time-block" id="awayBlock" style="display:none">
+      <div class="label">暫離</div>
+      <div id="away" class="time">0:00</div>
+    </div>
     <div class="time-block">
       <div class="label" id="workedLabel">已工作</div>
       <div id="worked" class="time">--:--</div>
@@ -231,40 +235,55 @@ async function loadClockData() {
    ⑤ 畫面顯示（每秒更新倒數）
    ========================================================= */
 function render() {
-  const inTxt    = clockIn?.first_clock_in;
-  const leaveTxt = clockIn?.leave_time;
-  const outTxt   = clockOut?.clock_out;
+  // 今天的打卡紀錄（從 history.csv 來）
+  let list = buildIntervals(historyDays[getTodayString()] || []);
+  // history.csv 還沒讀到時，先用 clockin.json / clockout.json
+  if (list.length === 0 && clockIn) {
+    list = [{ s: toMinutes(clockIn.first_clock_in), e: clockOut ? toMinutes(clockOut.clock_out) : null }];
+  }
 
-  const inT = toTodayDate(inTxt), leaveT = toTodayDate(leaveTxt), outT = toTodayDate(outTxt);
-  const now = new Date();
+  const now = nowMinutes();
+  const first = list[0];
+  const last = list[list.length - 1];
+  const done = last && last.e !== null;          // 最後一段有下班時間 = 已下班
+  const sum = summarize(list, now);
 
-  document.getElementById("clockIn").textContent   = inTxt    || "--:--";
-  document.getElementById("leaveTime").textContent = leaveTxt || "--:--";
-  document.getElementById("clockOut").textContent  = outTxt   || "--:--";
-  document.getElementById("workedLabel").textContent = outT ? "今日工時" : "已工作";
-  document.getElementById("worked").textContent = inT ? fmtDuration(workedMs(inT, outT || now)) : "--:--";
+  // 預計下班 = 原本的預計下班 + 今天暫離的時間
+  const leave = clockIn ? toMinutes(clockIn.leave_time) + sum.away : null;
+
+  document.getElementById("clockIn").textContent   = first ? minToHHMM(first.s) : "--:--";
+  document.getElementById("leaveTime").textContent = leave !== null ? minToHHMM(leave) : "--:--";
+  document.getElementById("clockOut").textContent  = done ? minToHHMM(last.e) : "--:--";
+  document.getElementById("workedLabel").textContent = done ? "今日工時" : "已工作";
+  document.getElementById("worked").textContent = first ? fmtMinutes(sum.worked) : "--:--";
+  document.getElementById("awayBlock").style.display = sum.away > 0 ? "" : "none";
+  document.getElementById("away").textContent = fmtMinutes(sum.away);
 
   const box = document.getElementById("countdown");
   const label = document.getElementById("countdownLabel");
   const value = document.getElementById("countdownValue");
   box.className = "countdown";
-  if (outT) {
-    box.classList.add("done");
-    label.textContent = "今天很棒";
-    value.textContent = `已下班 ${outTxt}`;
-  } else if (leaveT) {
-    const diff = leaveT - now;
-    if (diff > 0) {
-      label.textContent = "距離下班";
-      value.textContent = fmtDuration(diff, true);
-    } else {
-      box.classList.add("over");
-      label.textContent = "該下班了，已超過";
-      value.textContent = fmtDuration(-diff, true);
-    }
-  } else {
+
+  if (!first) {
     label.textContent = "還沒上班打卡";
     value.textContent = "--:--:--";
+    setStatus("今日尚未打卡");
+  } else if (done) {
+    box.classList.add("done");
+    label.textContent = "今天辛苦了";
+    value.textContent = "已下班 " + minToHHMM(last.e);
+    setStatus("今日已下班・資料已同步");
+  } else if (leave !== null) {
+    setStatus(sum.away > 0 ? "上班中・已扣暫離 " + fmtMinutes(sum.away) : "上班中・資料已同步");
+    const diff = (leave - now) * 60;             // 還剩幾秒
+    if (diff > 0) {
+      label.textContent = "距離下班";
+      value.textContent = fmtSeconds(diff);
+    } else {
+      box.classList.add("over");
+      label.textContent = "可以下班了，已超過";
+      value.textContent = fmtSeconds(-diff);
+    }
   }
 }
 
@@ -292,10 +311,11 @@ async function loadHistory() {
 
     if (date === "date" || date === "" || time === "") continue;  // 跳過標題和空白行
 
-    if (!historyDays[date]) historyDays[date] = {};  // 這天還沒有頁面，就新開一頁
-    historyDays[date][type] = time;                  // 寫上 in 或 out 的時間
+    if (!historyDays[date]) historyDays[date] = [];  // 這天還沒有頁面，就新開一頁
+        historyDays[date].push({ type: type, time: time });
   }
   renderStats();
+    render();
 }
 
 // "09:14" → 554 分鐘（從半夜 0 點開始算）
@@ -323,6 +343,70 @@ function workMinutes(inT, outT) {
 
   return end - start - lunch;
 }
+/* ===== 暫離功能用的小工具 ===== */
+
+// 554 → "09:14"
+function minToHHMM(min) {
+  min = Math.round(min);
+  return String(Math.floor(min / 60)).padStart(2, "0") + ":" + String(min % 60).padStart(2, "0");
+}
+
+// 現在是幾點幾分（換成分鐘）
+function nowMinutes() {
+  const d = new Date();
+  return d.getHours() * 60 + d.getMinutes() + d.getSeconds() / 60;
+}
+
+// 倒數用：秒數 → "01:23:45"
+function fmtSeconds(sec) {
+  sec = Math.max(0, Math.floor(sec));
+  const h = Math.floor(sec / 3600);
+  const m = Math.floor((sec % 3600) / 60);
+  const s = sec % 60;
+  return [h, m, s].map(n => String(n).padStart(2, "0")).join(":");
+}
+
+// 把一天的打卡紀錄，整理成一段一段的「上班時段」
+//   in   = 上班（再按一次 = 修改上班時間）
+//   back = 暫離回來（開始新的一段）
+//   out  = 下班或暫離（再按一次 = 更新下班時間）
+function buildIntervals(events) {
+  const list = [];
+  for (const ev of events) {
+    const t = toMinutes(ev.time);
+    const last = list[list.length - 1];
+    const working = last && last.e === null;
+
+    if (ev.type === "in") {
+      if (list.length === 0) list.push({ s: t, e: null });
+      else list[0].s = t;
+    } else if (ev.type === "back") {
+      if (!working) list.push({ s: t, e: null });
+    } else if (ev.type === "out") {
+      if (last) last.e = t;
+    }
+  }
+  return list;
+}
+
+// 算一天的工時和暫離（分鐘）。還沒下班的那段，算到 endNow
+function summarize(list, endNow) {
+  const lunchStart = toMinutes(LUNCH_START);
+  const lunchEnd = toMinutes(LUNCH_END);
+  let worked = 0;
+  let away = 0;
+
+  list.forEach((iv, i) => {
+    const end = iv.e !== null ? iv.e : endNow;
+    if (end !== null && end > iv.s) {
+      const lunch = Math.max(0, Math.min(end, lunchEnd) - Math.max(iv.s, lunchStart));
+      worked = worked + (end - iv.s) - lunch;
+    }
+    const next = list[i + 1];
+    if (next && iv.e !== null && next.s > iv.e) away = away + (next.s - iv.e);
+  });
+  return { worked: worked, away: away };
+}
 
 // 把整理好的資料畫成表格，並算總計
 function renderStats() {
@@ -335,22 +419,27 @@ function renderStats() {
   let days = 0;
   let rows = "";
 
-  for (const d of dates) {
-    const r = historyDays[d];
+    for (const d of dates) {
+    const list = buildIntervals(historyDays[d]);
+    const first = list[0];
+    const last = list[list.length - 1];
+    const done = last && last.e !== null;
     let worked = "--";
+    let awayTxt = "";
 
-    if (r.in && r.out) {          // 上下班都有，才算工時
-      const m = workMinutes(r.in, r.out);
-      total = total + m;
+    if (first && done) {          // 有上班、也已經下班，才算工時
+      const s = summarize(list, null);
+      total = total + s.worked;
       days = days + 1;
-      worked = fmtMinutes(m);
+      worked = fmtMinutes(s.worked);
+      if (s.away > 0) awayTxt = fmtMinutes(s.away);
     }
 
-    rows += `<tr><td>${d.slice(5)}</td><td>${r.in || "--"}</td><td>${r.out || "--"}</td><td>${worked}</td></tr>`;
+    rows += `<tr><td>${d.slice(5)}</td><td>${first ? minToHHMM(first.s) : "--"}</td><td>${done ? minToHHMM(last.e) : "--"}</td><td>${awayTxt}</td><td>${worked}</td></tr>`;
   }
 
   document.getElementById("stats").innerHTML =
-    `<table><tr><th>日期</th><th>上班</th><th>下班</th><th>工時</th></tr>${rows}</table>`;
+    `<table><tr><th>日期</th><th>上班</th><th>下班</th><th>暫離</th><th>工時</th></tr>${rows}</table>`;
 
   document.getElementById("sumDays").textContent = days;
   document.getElementById("sumTotal").textContent = fmtMinutes(total);
@@ -385,6 +474,7 @@ function setRange(kind) {
 }
  setRange("month");   // 預設顯示本月
 loadHistory();
+setInterval(loadHistory, 60000);   // 每 60 秒重新讀一次 history.csv
 </script>
 </body>
 </html>
