@@ -124,7 +124,8 @@
     <div id="status" class="status">正在讀取 GitHub...</div>
 
     <button class="secondary" onclick="loadClockData()">重新整理</button>
-
+    <button class="secondary" id="statsBtn" onclick="toggleStats()">統計</button>
+    <div id="statsSection" style="display:none">
         <h2>區間統計</h2>
 
         <div class="range">
@@ -147,7 +148,7 @@
 
     <div id="stats">還沒有資料</div>
   </div>
-
+</div>
 <script>
 /* =========================================================
    ① 設定區：之後想調整，只要改這裡
@@ -470,6 +471,19 @@ function setRange(kind) {
  setRange("month");   // 預設顯示本月
 loadHistory();
 setInterval(loadHistory, 60000);   // 每 60 秒重新讀一次 history.csv
+// 按「統計」：展開或收起統計區塊
+function toggleStats() {
+  const box = document.getElementById("statsSection");
+  const btn = document.getElementById("statsBtn");
+
+  if (box.style.display === "none") {
+    box.style.display = "";          // 顯示
+    btn.textContent = "收起統計";
+  } else {
+    box.style.display = "none";      // 藏起來
+    btn.textContent = "統計";
+  }
+}
 </script>
 </body>
 </html>
